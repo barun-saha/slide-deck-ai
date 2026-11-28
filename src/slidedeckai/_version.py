@@ -1,3 +1,3 @@
 """Version information for SlideDeckAI."""
 
-__version__ = '8.2.4'
+__version__ = '8.2.5'
