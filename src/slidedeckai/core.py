@@ -116,6 +116,7 @@ class SlideDeckAI:
         self.azure_api_version: str = azure_api_version
         self.chat_history = ChatMessageHistory()
         self.last_response = None
+        self.last_error: str | None = None
         logger.info('Using model: %s', model)
 
     def _initialize_llm(self):
@@ -242,6 +243,7 @@ class SlideDeckAI:
         Returns:
             The path to the .pptx file or None in case of error.
         """
+        self.last_error = None
         try:
             parsed_data = json5.loads(json_str)
         except (ValueError, RecursionError) as e:
@@ -250,6 +252,7 @@ class SlideDeckAI:
                 parsed_data = json5.loads(text_helper.fix_malformed_json(json_str))
             except (ValueError, RecursionError) as e2:
                 logger.error('Error parsing fixed JSON: %s', e2)
+                self.last_error = f'Invalid JSON output from LLM: {e2}'
                 return None
 
         temp = tempfile.NamedTemporaryFile(delete=False, suffix='.pptx')
@@ -263,7 +266,8 @@ class SlideDeckAI:
                 output_file_path=path,
             )
         except Exception as ex:
-            logger.error('Caught a generic exception: %s', str(ex))
+            logger.error('Failed to generate PowerPoint presentation: %s', str(ex))
+            self.last_error = str(ex)
             return None
 
         return path
@@ -316,5 +320,6 @@ class SlideDeckAI:
         """Reset the chat history and internal state."""
         self.chat_history = ChatMessageHistory()
         self.last_response = None
+        self.last_error = None
         self.template_idx = 0
         self.topic = ''

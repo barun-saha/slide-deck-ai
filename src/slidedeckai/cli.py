@@ -198,6 +198,11 @@ def main():
 
         pptx_path = slide_generator.generate()
 
+        if pptx_path is None:
+            error_detail = getattr(slide_generator, 'last_error', None) or 'Unexpected JSON output.'
+            print(f'\n❌ Failed to generate slide deck: {error_detail}', file=sys.stderr)
+            sys.exit(1)
+
         if args.output_path:
             shutil.move(str(pptx_path), args.output_path)
             print(f'\n🤖 Slide deck saved to: {args.output_path}')

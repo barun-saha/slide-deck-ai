@@ -458,7 +458,13 @@ def set_up_chat_ui():
                 st.chat_message('ai').code(slide_generator.last_response, language='json')
                 _display_download_button(path)
             else:
-                handle_error('Failed to generate slide deck.', True)
+                error_detail = getattr(slide_generator, 'last_error', None)
+                error_msg = (
+                    f'Failed to generate slide deck: {error_detail}'
+                    if error_detail
+                    else 'Failed to generate slide deck due to unexpected response format.'
+                )
+                handle_error(error_msg, True)
 
         except (httpx.ConnectError, requests.exceptions.ConnectionError):
             handle_error(
