@@ -493,6 +493,52 @@ def test_generate_powerpoint_presentation_error_handling(
     assert 'An error occurred while processing a slide' in mock_logger_error.call_args[0][0]
 
 
+@patch('slidedeckai.helpers.pptx_helper._handle_default_display')
+@patch('slidedeckai.helpers.pptx_helper.pptx.Presentation')
+def test_generate_powerpoint_presentation_missing_title_uses_default(
+    mock_presentation, mock_handle_default
+):
+    """Test missing or blank title falls back to the default presentation title."""
+    parsed_data = {'slides': [{'heading': 'Slide 1', 'bullet_points': ['Point 1']}]}
+    mock_pres = MagicMock(spec=Presentation)
+    mock_title_slide = MagicMock(spec=Slide)
+    mock_thank_you_slide = MagicMock(spec=Slide)
+    mock_pres.slides.add_slide.side_effect = [mock_title_slide, mock_thank_you_slide]
+    mock_presentation.return_value = mock_pres
+
+    with patch('slidedeckai.helpers.pptx_helper.pathlib.Path'):
+        headers = ph.generate_powerpoint_presentation(parsed_data, 'Basic', 'dummy.pptx')
+
+    assert headers == [ph.DEFAULT_PRESENTATION_TITLE]
+    assert mock_title_slide.shapes.title.text == ph.DEFAULT_PRESENTATION_TITLE
+    mock_handle_default.assert_called_once()
+    mock_pres.save.assert_called_once()
+
+
+def test_generate_powerpoint_presentation_missing_slides_raises():
+    """Test missing slides key or non-dict input raises ValueError."""
+    with pytest.raises(ValueError, match='slides'):
+        ph.generate_powerpoint_presentation({'title': 'Only Title'}, 'Basic', 'dummy.pptx')
+
+    with pytest.raises(ValueError, match='dictionary'):
+        ph.generate_powerpoint_presentation(['not', 'a', 'dict'], 'Basic', 'dummy.pptx')
+
+
+@patch('slidedeckai.helpers.pptx_helper.pptx.Presentation', side_effect=OSError('Template error'))
+@patch('slidedeckai.helpers.pptx_helper.logger.error')
+def test_generate_powerpoint_presentation_reraises_presentation_errors(
+    mock_logger_error, mock_presentation
+):
+    """Test presentation-level errors are logged and re-raised."""
+    parsed_data = {'title': 'Valid Title', 'slides': []}
+
+    with pytest.raises(OSError, match='Template error'):
+        ph.generate_powerpoint_presentation(parsed_data, 'Basic', 'dummy.pptx')
+
+    mock_logger_error.assert_called_once()
+    assert 'Failed to generate PowerPoint presentation' in mock_logger_error.call_args[0][0]
+
+
 def test_handle_double_col_layout(mock_pptx_presentation: Mock, mock_slide: Mock):
     """Test handling double column layout in slides."""
     slide_json = {

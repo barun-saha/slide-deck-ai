@@ -34,6 +34,7 @@ INCHES_0_2 = pptx.util.Inches(0.2)
 STEP_BY_STEP_PROCESS_MARKER = '>> '
 ICON_BEGINNING_MARKER = '[['
 ICON_END_MARKER = ']]'
+DEFAULT_PRESENTATION_TITLE = 'Presentation'
 
 ICON_SIZE = INCHES_0_8
 ICON_BG_SIZE = INCHES_1
@@ -143,86 +144,110 @@ def generate_powerpoint_presentation(
 
     Returns:
         A list containing the presentation title and slide headers.
+
+    Raises:
+        ValueError: If `parsed_data` is not a dict or lacks a valid `slides` list.
+        Exception: If loading the template, adding presentation slides, or saving fails.
     """
-    presentation = pptx.Presentation(GlobalConfig.PPTX_TEMPLATE_FILES[slides_template]['file'])
-    slide_width_inch, slide_height_inch = _get_slide_width_height_inches(presentation)
+    if not isinstance(parsed_data, dict):
+        raise ValueError(
+            'Invalid presentation data: expected a dictionary parsed from LLM JSON output.'
+        )
 
-    # The title slide
-    title_slide_layout = presentation.slide_layouts[0]
-    slide = presentation.slides.add_slide(title_slide_layout)
-    title = slide.shapes.title
-    subtitle = slide.placeholders[1]
-    title.text = parsed_data['title']
-    logger.info(
-        'PPT title: %s | #slides: %d | template: %s',
-        title.text,
-        len(parsed_data['slides']),
-        GlobalConfig.PPTX_TEMPLATE_FILES[slides_template]['file'],
-    )
-    subtitle.text = 'by Myself and SlideDeck AI :)'
-    all_headers = [
-        title.text,
-    ]
+    slides = parsed_data.get('slides')
+    if not isinstance(slides, list):
+        raise ValueError('Invalid presentation data: missing or invalid "slides" key in JSON.')
 
-    # Add content in a loop
-    for a_slide in parsed_data['slides']:
-        try:
-            is_processing_done = _handle_icons_ideas(
-                presentation=presentation,
-                slide_json=a_slide,
-                slide_width_inch=slide_width_inch,
-                slide_height_inch=slide_height_inch,
-            )
+    raw_title = parsed_data.get('title')
+    if isinstance(raw_title, str) and raw_title.strip():
+        presentation_title = raw_title
+    else:
+        logger.warning('Missing or invalid "title" in presentation data; using default title.')
+        presentation_title = DEFAULT_PRESENTATION_TITLE
 
-            if not is_processing_done:
-                is_processing_done = _handle_table(
+    try:
+        presentation = pptx.Presentation(GlobalConfig.PPTX_TEMPLATE_FILES[slides_template]['file'])
+        slide_width_inch, slide_height_inch = _get_slide_width_height_inches(presentation)
+
+        # The title slide
+        title_slide_layout = presentation.slide_layouts[0]
+        slide = presentation.slides.add_slide(title_slide_layout)
+        title = slide.shapes.title
+        subtitle = slide.placeholders[1]
+        title.text = presentation_title
+        logger.info(
+            'PPT title: %s | #slides: %d | template: %s',
+            title.text,
+            len(slides),
+            GlobalConfig.PPTX_TEMPLATE_FILES[slides_template]['file'],
+        )
+        subtitle.text = 'by Myself and SlideDeck AI :)'
+        all_headers = [
+            title.text,
+        ]
+
+        # Add content in a loop
+        for a_slide in slides:
+            try:
+                is_processing_done = _handle_icons_ideas(
                     presentation=presentation,
                     slide_json=a_slide,
                     slide_width_inch=slide_width_inch,
                     slide_height_inch=slide_height_inch,
                 )
 
-            if not is_processing_done:
-                is_processing_done = _handle_double_col_layout(
-                    presentation=presentation,
-                    slide_json=a_slide,
-                    slide_width_inch=slide_width_inch,
-                    slide_height_inch=slide_height_inch,
+                if not is_processing_done:
+                    is_processing_done = _handle_table(
+                        presentation=presentation,
+                        slide_json=a_slide,
+                        slide_width_inch=slide_width_inch,
+                        slide_height_inch=slide_height_inch,
+                    )
+
+                if not is_processing_done:
+                    is_processing_done = _handle_double_col_layout(
+                        presentation=presentation,
+                        slide_json=a_slide,
+                        slide_width_inch=slide_width_inch,
+                        slide_height_inch=slide_height_inch,
+                    )
+
+                if not is_processing_done:
+                    is_processing_done = _handle_step_by_step_process(
+                        presentation=presentation,
+                        slide_json=a_slide,
+                        slide_width_inch=slide_width_inch,
+                        slide_height_inch=slide_height_inch,
+                    )
+
+                if not is_processing_done:
+                    _handle_default_display(
+                        presentation=presentation,
+                        slide_json=a_slide,
+                        slide_width_inch=slide_width_inch,
+                        slide_height_inch=slide_height_inch,
+                    )
+
+            except Exception:
+                # In case of any unforeseen error, try to salvage what is available
+                logger.error(
+                    'An error occurred while processing a slide...continuing with the next one',
+                    exc_info=True,
                 )
+                continue
 
-            if not is_processing_done:
-                is_processing_done = _handle_step_by_step_process(
-                    presentation=presentation,
-                    slide_json=a_slide,
-                    slide_width_inch=slide_width_inch,
-                    slide_height_inch=slide_height_inch,
-                )
+        # The thank-you slide
+        last_slide_layout = presentation.slide_layouts[0]
+        slide = presentation.slides.add_slide(last_slide_layout)
+        title = slide.shapes.title
+        title.text = 'Thank you!'
 
-            if not is_processing_done:
-                _handle_default_display(
-                    presentation=presentation,
-                    slide_json=a_slide,
-                    slide_width_inch=slide_width_inch,
-                    slide_height_inch=slide_height_inch,
-                )
+        presentation.save(output_file_path)
 
-        except Exception:
-            # In case of any unforeseen error, try to salvage what is available
-            logger.error(
-                'An error occurred while processing a slide...continuing with the next one',
-                exc_info=True,
-            )
-            continue
-
-    # The thank-you slide
-    last_slide_layout = presentation.slide_layouts[0]
-    slide = presentation.slides.add_slide(last_slide_layout)
-    title = slide.shapes.title
-    title.text = 'Thank you!'
-
-    presentation.save(output_file_path)
-
-    return all_headers
+        return all_headers
+    except Exception as ex:
+        logger.error('Failed to generate PowerPoint presentation: %s', ex, exc_info=True)
+        raise
 
 
 def get_flat_list_of_contents(items: list, level: int) -> list[tuple]:

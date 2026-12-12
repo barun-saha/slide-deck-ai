@@ -272,6 +272,11 @@ def test_generate_slide_deck_unrecoverable_json_error(mock_json_loads, slide_dec
 
     result = slide_deck_ai._generate_slide_deck('{"bad": "json"}')
     assert result is None
+    assert slide_deck_ai.last_error is not None
+    assert 'Invalid JSON output from LLM' in slide_deck_ai.last_error
+
+    slide_deck_ai.reset()
+    assert slide_deck_ai.last_error is None
 
 
 @mock.patch('slidedeckai.core.pptx_helper.generate_powerpoint_presentation')
@@ -285,6 +290,28 @@ def test_generate_slide_deck_pptx_error(mock_json_loads, mock_generate_pptx, sli
         mock_temp.return_value.name = 'temp.pptx'
         result = slide_deck_ai._generate_slide_deck('{"slides": []}')
         assert result is None
+        assert slide_deck_ai.last_error == 'PowerPoint error'
+
+
+@mock.patch('slidedeckai.core.json5.loads')
+def test_generate_slide_deck_missing_slides_sets_last_error(mock_json_loads, slide_deck_ai):
+    """Test _generate_slide_deck records ValueError when slides key is missing."""
+    from slidedeckai.helpers import pptx_helper as real_pptx_helper
+
+    mock_json_loads.return_value = {'title': 'Missing slides list'}
+
+    with (
+        mock.patch(
+            'slidedeckai.core.pptx_helper.generate_powerpoint_presentation',
+            side_effect=real_pptx_helper.generate_powerpoint_presentation,
+        ),
+        mock.patch('slidedeckai.core.tempfile.NamedTemporaryFile') as mock_temp,
+    ):
+        mock_temp.return_value.name = 'temp.pptx'
+        result = slide_deck_ai._generate_slide_deck('{"title": "Missing slides list"}')
+        assert result is None
+        assert slide_deck_ai.last_error is not None
+        assert 'slides' in slide_deck_ai.last_error
 
 
 def test_stream_llm_response_error():

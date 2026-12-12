@@ -300,3 +300,28 @@ def test_main_generate_invalid_template_id(mock_slidedeckai):
         template_idx=-1,
     )
     mock_instance.generate.assert_called_once_with()
+
+
+@patch('slidedeckai.cli.SlideDeckAI')
+def test_main_generate_failure_exits_nonzero(mock_slidedeckai, capsys):
+    """CLI exits with code 1 and prints last_error when generation returns None."""
+    mock_instance = MagicMock()
+    mock_instance.generate.return_value = None
+    mock_instance.last_error = 'Invalid slides payload'
+    mock_slidedeckai.return_value = mock_instance
+
+    test_args = [
+        'script.py',
+        'generate',
+        '--model',
+        next(iter(GlobalConfig.VALID_MODELS.keys())),
+        '--topic',
+        'Test Topic',
+    ]
+
+    with patch.object(sys, 'argv', test_args), pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == 1
+    captured = capsys.readouterr()
+    assert 'Invalid slides payload' in captured.err
