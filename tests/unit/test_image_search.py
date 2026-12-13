@@ -80,7 +80,7 @@ def test_get_photo_url_from_api_response_none() -> None:
 def test_get_photo_url_from_api_response_selects_large_and_original(monkeypatch) -> None:
     """Ensure the function picks the expected photo and returns correct URLs.
 
-    This test patches random.choice to deterministically pick indices that exercise
+    This test patches random.choice to deterministically pick photos that exercise
     the 'large' and 'original' branches.
     """
     photos = [
@@ -94,7 +94,7 @@ def test_get_photo_url_from_api_response_selects_large_and_original(monkeypatch)
     monkeypatch.setenv('PEXEL_API_KEY', 'akey')
 
     # Force selection of index 1 (second photo) which only has 'original'
-    monkeypatch.setattr(image_search.random, 'choice', lambda seq: 1)
+    monkeypatch.setattr(image_search.random, 'choice', lambda seq: seq[1])
 
     photo_url, page_url = image_search.get_photo_url_from_api_response({'photos': photos})
 
@@ -102,12 +102,31 @@ def test_get_photo_url_from_api_response_selects_large_and_original(monkeypatch)
     assert photo_url == 'https://images/2_original.jpg'
 
     # Force selection of index 0 which has 'large'
-    monkeypatch.setattr(image_search.random, 'choice', lambda seq: 0)
+    monkeypatch.setattr(image_search.random, 'choice', lambda seq: seq[0])
 
     photo_url, page_url = image_search.get_photo_url_from_api_response({'photos': photos})
 
     assert page_url == 'https://pexels.com/photo/1'
     assert photo_url == 'https://images/1_large.jpg'
+
+
+@pytest.mark.parametrize('n_photos', [1, 2])
+def test_get_photo_url_from_api_response_fewer_photos_than_max(monkeypatch, n_photos: int) -> None:
+    """A photo is always returned when the response has fewer photos than MAX_PHOTOS."""
+    photos = [
+        {
+            'url': f'https://pexels.com/photo/{idx}',
+            'src': {'large': f'https://images/{idx}_large.jpg'},
+        }
+        for idx in range(n_photos)
+    ]
+    expected = {(photo['src']['large'], photo['url']) for photo in photos}
+    monkeypatch.setenv('PEXEL_API_KEY', 'akey')
+
+    # The choice is random, so repeat enough times to cover every possible pick
+    for _ in range(50):
+        result = image_search.get_photo_url_from_api_response({'photos': photos})
+        assert result in expected
 
 
 def test_get_image_from_url_success(monkeypatch) -> None:

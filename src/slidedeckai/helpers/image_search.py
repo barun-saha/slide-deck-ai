@@ -98,8 +98,8 @@ def get_photo_url_from_api_response(json_response: dict) -> tuple[str | None, st
         photos = json_response['photos']
 
         if photos:
-            photo_idx = random.choice(list(range(MAX_PHOTOS)))
-            photo = photos[photo_idx]
+            # Choose among the photos actually returned; there may be fewer than MAX_PHOTOS
+            photo = random.choice(photos)
 
             if 'url' in photo:
                 page_url = photo['url']
