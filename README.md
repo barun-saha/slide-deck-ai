@@ -130,6 +130,8 @@ SlideDeck AI uses a subset of icons from [bootstrap-icons-1.11.3](https://github
 SlideDeck AI uses LLMs via different providers. To run this project by yourself, you need to use an appropriate API key, for example, in a `.env` file.
 Alternatively, you can provide the access token in the app's user interface itself (UI).
 
+The log level can be changed by setting the `LOG_LEVEL` environment variable (for example, in the `.env` file) to one of `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. The default is `DEBUG`.
+
 ### Ultimate Privacy: Offline Generation with Ollama
 
 SlideDeck AI allows the use of **offline LLMs** to generate the contents of the slide decks. This is typically suitable for individuals or organizations who would like to use self-hosted LLMs for privacy concerns, for example.

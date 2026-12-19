@@ -12,6 +12,26 @@ load_dotenv()
 
 _SRC_DIR = Path(__file__).resolve().parent
 
+DEFAULT_LOG_LEVEL = 'DEBUG'
+VALID_LOG_LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL')
+
+
+def get_log_level() -> str:
+    """Get the log level from the `LOG_LEVEL` environment variable.
+
+    The value is case-insensitive. If the variable is not set or has an unknown value,
+    the default log level is used.
+
+    Returns:
+        The name of the log level.
+    """
+    level = os.environ.get('LOG_LEVEL', '').strip().upper()
+
+    if level in VALID_LOG_LEVELS:
+        return level
+
+    return DEFAULT_LOG_LEVEL
+
 
 @dataclass(frozen=True)
 class GlobalConfig:
@@ -156,7 +176,7 @@ class GlobalConfig:
     MAX_ALLOWED_PAGES = 150
     LLM_MODEL_MAX_INPUT_LENGTH = 1000  # characters
 
-    LOG_LEVEL = 'DEBUG'
+    LOG_LEVEL = get_log_level()
     COUNT_TOKENS = False
     APP_STRINGS_FILE = _SRC_DIR / 'strings.json'
     PRELOAD_DATA_FILE = _SRC_DIR / 'examples/example_02.json'
