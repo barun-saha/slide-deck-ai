@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from . import global_config as gcfg
 from .global_config import GlobalConfig
 from .helpers import file_manager as filem
-from .helpers import llm_helper, pptx_helper, text_helper
+from .helpers import llm_helper, pptx_helper, slide_schema, text_helper
 from .helpers.chat_helper import ChatMessageHistory
 
 load_dotenv()
@@ -254,6 +254,13 @@ class SlideDeckAI:
                 logger.error('Error parsing fixed JSON: %s', e2)
                 self.last_error = f'Invalid JSON output from LLM: {e2}'
                 return None
+
+        try:
+            parsed_data = slide_schema.validate_slide_deck(parsed_data)
+        except ValueError as e:
+            logger.error('Could not create the slide deck: %s', e)
+            self.last_error = str(e)
+            return None
 
         temp = tempfile.NamedTemporaryFile(delete=False, suffix='.pptx')
         path = pathlib.Path(temp.name)
