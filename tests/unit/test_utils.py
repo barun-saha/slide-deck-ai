@@ -40,9 +40,8 @@ def get_mock_llm_response():
         "title": "Test Presentation",
         "slides": [
             {
-                "title": "Test Slide 1",
-                "content": "Test content",
-                "layout": "text_only"
+                "heading": "Test Slide 1",
+                "bullet_points": ["Test content"]
             }
         ]
     }

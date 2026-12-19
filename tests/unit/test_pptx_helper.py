@@ -835,6 +835,40 @@ def test_handle_default_display_with_background_image(
     mock_handle_background.assert_called_once()
 
 
+@pytest.mark.parametrize('img_keywords', ['', '  ', None])
+@patch('slidedeckai.helpers.pptx_helper.add_bulleted_items')
+@patch('slidedeckai.helpers.pptx_helper._handle_key_message')
+@patch('slidedeckai.helpers.pptx_helper._handle_display_image__in_background')
+@patch('slidedeckai.helpers.pptx_helper._handle_display_image__in_foreground')
+@patch('slidedeckai.helpers.pptx_helper.random.random', return_value=0.1)
+def test_handle_default_display_without_image_keywords(
+    mock_random,
+    mock_handle_foreground,
+    mock_handle_background,
+    mock_handle_key_message,
+    mock_add_bulleted_items,
+    img_keywords,
+    mock_pptx_presentation: Mock,
+):
+    """Test that a slide without image keywords uses the text layout with its key message."""
+    slide_json = {
+        'heading': 'Test',
+        'bullet_points': ['Point 1'],
+        'key_message': 'Takeaway',
+        'img_keywords': img_keywords,
+    }
+    mock_slide = Mock()
+    mock_slide.shapes.placeholders = {1: Mock(spec=Shape)}
+    mock_pptx_presentation.slides.add_slide.return_value = mock_slide
+
+    ph._handle_default_display(mock_pptx_presentation, slide_json, 10, 7.5)
+
+    mock_handle_foreground.assert_not_called()
+    mock_handle_background.assert_not_called()
+    mock_pptx_presentation.slide_layouts.__getitem__.assert_called_with(1)
+    mock_handle_key_message.assert_called_once()
+
+
 def test_handle_default_display(mock_pptx_presentation: Mock, mock_text_frame: Mock):
     """Test handling default display."""
     slide_json = {

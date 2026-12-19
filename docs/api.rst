@@ -15,4 +15,5 @@ API Reference
    slidedeckai.helpers.image_search
    slidedeckai.helpers.llm_helper
    slidedeckai.helpers.pptx_helper
+   slidedeckai.helpers.slide_schema
    slidedeckai.helpers.text_helper
