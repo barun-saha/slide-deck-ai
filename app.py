@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 RUN_IN_OFFLINE_MODE = os.getenv('RUN_IN_OFFLINE_MODE', 'False').lower() == 'true'
+DEFAULT_OFFLINE_LLM = os.getenv('DEFAULT_OFFLINE_LLM', '')
 
 # Session variables
 SLIDE_GENERATOR = 'slide_generator_instance'
@@ -208,6 +209,7 @@ with st.sidebar:
     if RUN_IN_OFFLINE_MODE:
         llm_provider_to_use = st.text_input(
             label='2: Enter Ollama model name to use (e.g., gemma3:1b):',
+            value=DEFAULT_OFFLINE_LLM,
             help=(
                 'Specify a correct, locally available LLM, found by running `ollama list`, for'
                 ' example, `gemma3:1b`, `mistral:v0.2`, and `mistral-nemo:latest`. Having an'
