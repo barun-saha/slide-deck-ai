@@ -325,3 +325,81 @@ def test_main_generate_failure_exits_nonzero(mock_slidedeckai, capsys):
     assert exc_info.value.code == 1
     captured = capsys.readouterr()
     assert 'Invalid slides payload' in captured.err
+
+
+@patch('slidedeckai.cli.SlideDeckAI')
+@patch('shutil.move')
+def test_main_generate_from_json_file(mock_move, mock_slidedeckai, tmp_path):
+    """A deck is created from a JSON file without a model or a topic."""
+    mock_instance = mock_slidedeckai.return_value
+    mock_instance.generate_from_json.return_value = Path('temp.pptx')
+    json_file = tmp_path / 'deck.json'
+    # Include a BOM, as some Windows editors do
+    json_file.write_text('{"title": "Caf\u00e9"}', encoding='utf-8-sig')
+
+    test_args = ['script.py', 'generate', '--json-file', str(json_file)]
+    test_args += ['--template-id', '1', '--output-path', 'out.pptx']
+    with patch.object(sys, 'argv', test_args):
+        main()
+
+    mock_slidedeckai.assert_called_once_with(template_idx=1)
+    mock_instance.generate_from_json.assert_called_once_with(
+        '{"title": "Caf\u00e9"}', skip_invalid_slides=False
+    )
+    mock_instance.generate.assert_not_called()
+    mock_move.assert_called_once_with('temp.pptx', 'out.pptx')
+
+
+@pytest.mark.parametrize(
+    ('content', 'error'),
+    [(None, 'No such file'), ('{', 'Invalid JSON'), ('{"title": "A"}', 'slides: Field required')],
+)
+def test_main_generate_from_bad_json_file(tmp_path, capsys, content, error):
+    """The CLI exits with code 1 and a message if the file is missing or invalid."""
+    json_file = tmp_path / 'deck.json'
+    if content is not None:
+        json_file.write_text(content, encoding='utf-8')
+
+    with patch.object(sys, 'argv', ['script.py', 'generate', '--json-file', str(json_file)]):
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+
+    assert exc_info.value.code == 1
+    assert error in capsys.readouterr().err
+
+
+def test_main_json_file_with_topic(capsys):
+    """The JSON file cannot be combined with the options for the LLM."""
+    test_args = ['script.py', 'generate', '--json-file', 'deck.json', '--topic', 'Test Topic']
+    with patch.object(sys, 'argv', test_args), pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == 2
+    assert 'cannot be used with' in capsys.readouterr().err
+
+
+@patch('slidedeckai.cli.SlideDeckAI')
+def test_main_skip_invalid_slides(mock_slidedeckai, tmp_path):
+    """The option to skip invalid slides reaches the API."""
+    mock_slidedeckai.return_value.generate_from_json.return_value = Path('temp.pptx')
+    json_file = tmp_path / 'deck.json'
+    json_file.write_text('{}', encoding='utf-8')
+
+    test_args = ['script.py', 'generate', '--json-file', str(json_file), '--skip-invalid-slides']
+    with patch.object(sys, 'argv', test_args):
+        main()
+
+    mock_slidedeckai.return_value.generate_from_json.assert_called_once_with(
+        '{}', skip_invalid_slides=True
+    )
+
+
+def test_main_skip_invalid_slides_without_json_file(capsys):
+    """The option to skip invalid slides needs a JSON file."""
+    test_args = ['script.py', 'generate', '--model', next(iter(GlobalConfig.VALID_MODELS.keys()))]
+    test_args += ['--topic', 'Test Topic', '--skip-invalid-slides']
+    with patch.object(sys, 'argv', test_args), pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == 2
+    assert 'only be used with --json-file' in capsys.readouterr().err

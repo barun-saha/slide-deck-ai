@@ -171,3 +171,22 @@ def test_invalid_deck(data, error):
         validate_slide_deck(data)
 
     assert error in str(exc_info.value)
+
+
+def test_invalid_slide_raises_error_without_skipping(caplog):
+    """Without skipping, an invalid slide raises an error that names the slide."""
+    data = _deck(BULLETS_SLIDE, {'heading': 'Invalid'})
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(ValueError, match='Invalid slide deck: slide 2: ') as exc_info:
+            validate_slide_deck(data, skip_invalid_slides=False)
+
+    assert 'either "bullet_points" or a "table" must be provided' in str(exc_info.value)
+    assert 'Skipping slide' not in caplog.text
+
+
+def test_valid_deck_without_skipping():
+    """Without skipping, a valid deck is normalized as usual."""
+    data = _deck(BULLETS_SLIDE)
+
+    assert validate_slide_deck(data, skip_invalid_slides=False) == validate_slide_deck(data)

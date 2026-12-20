@@ -29,3 +29,56 @@ List supported models (these are the only models supported by SlideDeck AI):
 ```bash
 slidedeckai --list-models
 ```
+
+## Create a slide deck from JSON
+
+If you already have the content of the slides, you can create the slide deck directly from JSON. No LLM is used, so a model, topic, or API key is not required:
+
+```python
+from slidedeckai.core import SlideDeckAI
+
+
+content = {
+    'title': 'Introduction to Python',
+    'slides': [
+        {
+            'heading': 'Why Python?',
+            'bullet_points': ['Easy to read', ['Simple syntax', 'Few symbols'], 'Many libraries'],
+            'key_message': 'Python is a good first language',
+        },
+        {
+            'heading': 'Lists and tuples',
+            'bullet_points': [
+                {'heading': 'List', 'bullet_points': ['Can be changed']},
+                {'heading': 'Tuple', 'bullet_points': ['Cannot be changed']},
+            ],
+        },
+        {
+            'heading': 'Basic data types',
+            'table': {
+                'headers': ['Type', 'Example'],
+                'rows': [['int', '42'], ['str', 'hello']],
+            },
+        },
+    ],
+}
+pptx_path = SlideDeckAI().generate_from_json(content)
+```
+
+`generate_from_json` accepts a dictionary or a JSON string. From the command line, provide the path to a JSON file:
+
+```bash
+slidedeckai generate --json-file deck.json --output-path deck.pptx
+```
+
+The JSON has a `title` and a list of `slides`. Each slide has a `heading` and one of the following:
+
+- `bullet_points`: a non-empty list of strings. Use a nested list for sub-points.
+    - If all the items begin with `>>`, and there are three to six of them, they are shown as a step-by-step process.
+    - If all the items begin with an icon name, e.g., `[[book]] Read more`, they are shown with icons.
+    - If there are exactly two objects, each with a `heading` and `bullet_points`, they are shown in two columns.
+- `table`: an object with `headers` and `rows`. All the cells must be strings.
+
+A slide can also have a `key_message` and `img_keywords`, which are used to search for an image. Both are optional strings.
+
+A `ValueError` is raised if the content does not follow this format. To create the deck from the valid slides instead, pass `skip_invalid_slides=True` (or `--skip-invalid-slides` in the CLI). Each invalid slide is then left out with a warning. An error is still raised if the title or the list of slides is invalid, or if no slide is valid.

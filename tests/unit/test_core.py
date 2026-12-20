@@ -476,3 +476,84 @@ def test_generate_slide_deck_invalid_content(mock_generate_pptx, slide_deck_ai):
     assert result is None
     assert slide_deck_ai.last_error == 'Invalid slide deck: none of the slides is valid.'
     mock_generate_pptx.assert_not_called()
+
+
+JSON_DECK = {
+    'title': 'Test Deck',
+    'slides': [{'heading': 'First', 'bullet_points': ['One', ['Nested'], 'Two']}],
+}
+# The validator fills in the optional fields of each slide
+NORMALIZED_JSON_DECK = {
+    'title': 'Test Deck',
+    'slides': [{**JSON_DECK['slides'][0], 'key_message': '', 'img_keywords': ''}],
+}
+
+
+@pytest.mark.parametrize('as_string', [True, False])
+@mock.patch('slidedeckai.core.llm_helper.get_litellm_llm')
+def test_generate_from_json(mock_get_llm, mock_temp_file, as_string):
+    """A deck can be created from JSON without a model, and the LLM is not called."""
+    sda = SlideDeckAI()
+    result = sda.generate_from_json(json.dumps(JSON_DECK) if as_string else JSON_DECK)
+
+    assert isinstance(result, Path)
+    assert json.loads(sda.last_response) == NORMALIZED_JSON_DECK
+    mock_get_llm.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ('content', 'error'),
+    [('{"title": ', 'Invalid JSON'), ('not json', 'Invalid JSON'), ({'title': 'A'}, 'slides: Field required')],
+)
+def test_generate_from_json_invalid(content, error):
+    """Invalid content raises an error and leaves the existing state unchanged."""
+    sda = SlideDeckAI()
+    with pytest.raises(ValueError, match=error):
+        sda.generate_from_json(content)
+    assert sda.last_response is None
+
+
+@mock.patch('slidedeckai.core.llm_helper.get_provider_model', return_value=('openai', 'gpt'))
+@mock.patch('slidedeckai.core.llm_helper.get_litellm_llm')
+def test_revise_after_generate_from_json(
+    mock_get_llm, mock_get_provider, mock_temp_file, slide_deck_ai
+):
+    """A deck created from JSON can be revised, without the instructions of an earlier deck."""
+    mock_get_llm.return_value = get_mock_llm()
+    slide_deck_ai.generate()
+    slide_deck_ai.generate_from_json(JSON_DECK)
+
+    with mock.patch(
+        'slidedeckai.core._stream_llm_response', return_value=get_mock_llm_response()
+    ) as mock_stream:
+        slide_deck_ai.revise('Add a summary')
+
+    prompt = mock_stream.call_args.args[1]
+    assert 'Add a summary' in prompt
+    assert json.dumps(NORMALIZED_JSON_DECK) in prompt
+    assert 'Test Topic' not in prompt
+
+
+def test_generate_and_revise_require_model():
+    """A model is required to use the LLM."""
+    sda = SlideDeckAI()
+    with pytest.raises(ValueError, match='model and a topic are required'):
+        sda.generate()
+
+    sda.last_response = json.dumps(JSON_DECK)
+    with pytest.raises(ValueError, match='model is required'):
+        sda.revise('Make it better')
+
+
+@mock.patch('slidedeckai.core.llm_helper.get_litellm_llm')
+def test_generate_from_json_skip_invalid_slides(mock_get_llm, mock_temp_file):
+    """With the flag, the deck is created from the valid slides."""
+    content = {'title': 'Test Deck', 'slides': [{'heading': 'No content'}, *JSON_DECK['slides']]}
+    sda = SlideDeckAI()
+
+    with pytest.raises(ValueError, match='slide 1'):
+        sda.generate_from_json(content)
+
+    result = sda.generate_from_json(content, skip_invalid_slides=True)
+    assert isinstance(result, Path)
+    assert json.loads(sda.last_response) == NORMALIZED_JSON_DECK

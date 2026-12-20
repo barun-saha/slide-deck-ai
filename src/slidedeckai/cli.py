@@ -1,6 +1,7 @@
 """Command-line interface for SlideDeck AI."""
 
 import argparse
+import pathlib
 import shutil
 import sys
 from typing import Any
@@ -143,18 +144,28 @@ def main():
 
     parser_generate.add_argument(
         '--model',
-        required=True,
         choices=GlobalConfig.VALID_MODELS.keys(),
         help=(
-            'Model name to use. Must be one of the supported models in the'
-            ' `[provider-code]model_name` format.' + format_model_help()
+            'Model name to use. Required unless --json-file is used. Must be one of the'
+            ' supported models in the `[provider-code]model_name` format.' + format_model_help()
         ),
         metavar='MODEL',
     )
     parser_generate.add_argument(
         '--topic',
-        required=True,
-        help='The topic of the slide deck.',
+        help='The topic of the slide deck. Required unless --json-file is used.',
+    )
+    parser_generate.add_argument(
+        '--json-file',
+        help=(
+            'Path to a JSON file with the content of the slide deck. The deck is created directly'
+            ' from this file, without using an LLM.'
+        ),
+    )
+    parser_generate.add_argument(
+        '--skip-invalid-slides',
+        action='store_true',
+        help='With --json-file, leave out invalid slides instead of stopping with an error.',
     )
     parser_generate.add_argument(
         '--api-key',
@@ -189,14 +200,33 @@ def main():
         return
 
     if args.command == 'generate':
-        slide_generator = SlideDeckAI(
-            model=args.model,
-            topic=args.topic,
-            api_key=args.api_key,
-            template_idx=args.template_id,
-        )
+        if args.json_file:
+            if args.model or args.topic:
+                parser_generate.error('--json-file cannot be used with --model or --topic')
 
-        pptx_path = slide_generator.generate()
+            slide_generator = SlideDeckAI(template_idx=args.template_id)
+            try:
+                # Files saved on Windows may begin with a BOM, which utf-8-sig removes
+                content = pathlib.Path(args.json_file).read_text(encoding='utf-8-sig')
+                pptx_path = slide_generator.generate_from_json(
+                    content, skip_invalid_slides=args.skip_invalid_slides
+                )
+            except (OSError, ValueError) as e:
+                print(f'\n❌ Failed to read slide deck content: {e}', file=sys.stderr)
+                sys.exit(1)
+        else:
+            if not args.model or not args.topic:
+                parser_generate.error('--model and --topic are required without --json-file')
+            if args.skip_invalid_slides:
+                parser_generate.error('--skip-invalid-slides can only be used with --json-file')
+
+            slide_generator = SlideDeckAI(
+                model=args.model,
+                topic=args.topic,
+                api_key=args.api_key,
+                template_idx=args.template_id,
+            )
+            pptx_path = slide_generator.generate()
 
         if pptx_path is None:
             error_detail = getattr(slide_generator, 'last_error', None) or 'Unexpected JSON output.'
