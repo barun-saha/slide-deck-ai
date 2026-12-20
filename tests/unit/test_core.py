@@ -1,5 +1,6 @@
 """Unit tests for the core module of SlideDeck AI."""
 
+import json
 import os
 from pathlib import Path
 from unittest import mock
@@ -19,6 +20,8 @@ with patch('transformers.BertTokenizer', patch_bert_tokenizer()):
     from slidedeckai.core import SlideDeckAI, _process_llm_chunk, _stream_llm_response
 
 from slidedeckai.global_config import GlobalConfig
+
+VALID_SLIDE = {'heading': 'A slide', 'bullet_points': ['A point']}
 
 
 @pytest.fixture
@@ -256,7 +259,7 @@ def test_chat_history_limit(slide_deck_ai):
 @mock.patch('slidedeckai.core.json5.loads')
 def test_generate_slide_deck_json_error(mock_json_loads, slide_deck_ai):
     """Test _generate_slide_deck with JSON parsing error."""
-    mock_json_loads.side_effect = [ValueError('Bad JSON'), {'slides': []}]
+    mock_json_loads.side_effect = [ValueError('Bad JSON'), {'slides': [VALID_SLIDE]}]
 
     with mock.patch('slidedeckai.core.tempfile.NamedTemporaryFile') as mock_temp:
         mock_temp.return_value.name = 'temp.pptx'
@@ -283,7 +286,7 @@ def test_generate_slide_deck_unrecoverable_json_error(mock_json_loads, slide_dec
 @mock.patch('slidedeckai.core.json5.loads')
 def test_generate_slide_deck_pptx_error(mock_json_loads, mock_generate_pptx, slide_deck_ai):
     """Test _generate_slide_deck with PowerPoint generation error."""
-    mock_json_loads.return_value = {'slides': []}
+    mock_json_loads.return_value = {'slides': [VALID_SLIDE]}
     mock_generate_pptx.side_effect = Exception('PowerPoint error')
 
     with mock.patch('slidedeckai.core.tempfile.NamedTemporaryFile') as mock_temp:
@@ -448,3 +451,28 @@ def test_set_model_preserves_azure_credentials_when_not_provided():
     assert sda.azure_endpoint_url == 'https://test.openai.azure.com/'
     assert sda.azure_deployment_name == 'my-deployment'
     assert sda.azure_api_version == '2024-05-01-preview'
+
+
+@mock.patch('slidedeckai.core.pptx_helper.generate_powerpoint_presentation')
+def test_generate_slide_deck_validates_content(mock_generate_pptx, mock_temp_file, slide_deck_ai):
+    """The deck is created from the valid slides, with the optional fields filled in."""
+    content = {'title': 'Test', 'slides': [{'heading': 'No content'}, VALID_SLIDE]}
+
+    result = slide_deck_ai._generate_slide_deck(json.dumps(content))
+
+    assert isinstance(result, Path)
+    assert slide_deck_ai.last_error is None
+    assert mock_generate_pptx.call_args.args[0] == {
+        'title': 'Test',
+        'slides': [{**VALID_SLIDE, 'key_message': '', 'img_keywords': ''}],
+    }
+
+
+@mock.patch('slidedeckai.core.pptx_helper.generate_powerpoint_presentation')
+def test_generate_slide_deck_invalid_content(mock_generate_pptx, slide_deck_ai):
+    """No deck is created if none of the slides is valid."""
+    result = slide_deck_ai._generate_slide_deck('{"title": "Test", "slides": [{"heading": "A"}]}')
+
+    assert result is None
+    assert slide_deck_ai.last_error == 'Invalid slide deck: none of the slides is valid.'
+    mock_generate_pptx.assert_not_called()

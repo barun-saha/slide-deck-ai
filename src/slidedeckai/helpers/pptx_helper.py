@@ -329,7 +329,8 @@ def _handle_default_display(
     """
     status = False
 
-    if 'img_keywords' in slide_json:
+    # Without keywords, there is no image to search, so the text layout is used
+    if (slide_json.get('img_keywords') or '').strip():
         if random.random() < IMAGE_DISPLAY_PROBABILITY:
             if random.random() < FOREGROUND_IMAGE_PROBABILITY:
                 status = _handle_display_image__in_foreground(
