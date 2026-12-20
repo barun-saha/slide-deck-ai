@@ -218,13 +218,19 @@ class SlideDeckAI:
                 raise ValueError(f'Invalid JSON: {e}') from e
 
         content = slide_schema.validate_slide_deck(content, skip_invalid_slides=skip_invalid_slides)
+        response = json.dumps(content, ensure_ascii=False)
+
+        path = self._generate_slide_deck(response)
+        if path is None:
+            # Keep the earlier deck, if any, so that it can still be revised
+            return None
 
         # Start afresh, so that a later revision does not see the instructions of another deck
         self.chat_history = ChatMessageHistory()
-        self.last_response = json.dumps(content, ensure_ascii=False)
+        self.last_response = response
         self.chat_history.add_ai_message(self.last_response)
 
-        return self._generate_slide_deck(self.last_response)
+        return path
 
     def revise(self, instructions: str, template_idx: int | None = None, progress_callback=None):
         """Revise the slide deck with new instructions.

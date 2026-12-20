@@ -401,11 +401,14 @@ def test_handle_icons_ideas(
         assert mock_add_text.call_count == 2
 
 
-def test_handle_icons_ideas_invalid(mock_pptx_presentation: Mock):
-    """Test handling invalid content for icons and ideas layout."""
+@pytest.mark.parametrize(
+    'bullet_point', ['This is not an icon item', '[[draft', 'A [[book]] in the middle']
+)
+def test_handle_icons_ideas_invalid(mock_pptx_presentation: Mock, bullet_point: str):
+    """Bullet points without a complete icon marker at the start do not use the icons layout."""
     slide_json_invalid = {
         'heading': 'Invalid Icons Slide',
-        'bullet_points': ['This is not an icon item'],
+        'bullet_points': [bullet_point],
     }
 
     result = ph._handle_icons_ideas(

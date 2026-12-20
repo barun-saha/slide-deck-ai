@@ -503,7 +503,11 @@ def test_generate_from_json(mock_get_llm, mock_temp_file, as_string):
 
 @pytest.mark.parametrize(
     ('content', 'error'),
-    [('{"title": ', 'Invalid JSON'), ('not json', 'Invalid JSON'), ({'title': 'A'}, 'slides: Field required')],
+    [
+        ('{"title": ', 'Invalid JSON'),
+        ('not json', 'Invalid JSON'),
+        ({'title': 'A'}, 'slides: Field required'),
+    ],
 )
 def test_generate_from_json_invalid(content, error):
     """Invalid content raises an error and leaves the existing state unchanged."""
@@ -532,6 +536,22 @@ def test_revise_after_generate_from_json(
     assert 'Add a summary' in prompt
     assert json.dumps(NORMALIZED_JSON_DECK) in prompt
     assert 'Test Topic' not in prompt
+
+
+@mock.patch(
+    'slidedeckai.core.pptx_helper.generate_powerpoint_presentation',
+    side_effect=Exception('Disk full'),
+)
+def test_generate_from_json_failed_build_keeps_earlier_deck(mock_generate_pptx, mock_temp_file):
+    """If the deck cannot be built, the earlier deck is kept, so that it can still be revised."""
+    sda = SlideDeckAI()
+    sda.last_response = 'earlier deck'
+    sda.chat_history.add_ai_message('earlier deck')
+
+    assert sda.generate_from_json(JSON_DECK) is None
+    assert sda.last_error == 'Disk full'
+    assert sda.last_response == 'earlier deck'
+    assert len(sda.chat_history.messages) == 1
 
 
 def test_generate_and_revise_require_model():

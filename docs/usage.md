@@ -79,6 +79,6 @@ The JSON has a `title` and a list of `slides`. Each slide has a `heading` and on
     - If there are exactly two objects, each with a `heading` and `bullet_points`, they are shown in two columns.
 - `table`: an object with `headers` and `rows`. All the cells must be strings.
 
-A slide can also have a `key_message` and `img_keywords`, which are used to search for an image. Both are optional strings.
+A slide can also have a `key_message`, which is shown as a short summary on the slide, and `img_keywords`, which are used to search for an image. Both are optional strings.
 
 A `ValueError` is raised if the content does not follow this format. To create the deck from the valid slides instead, pass `skip_invalid_slides=True` (or `--skip-invalid-slides` in the CLI). Each invalid slide is then left out with a warning. An error is still raised if the title or the list of slides is invalid, or if no slide is valid.
