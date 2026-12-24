@@ -49,11 +49,15 @@ Use `.github/PULL_REQUEST_TEMPLATE.md` as the source of truth for the PR descrip
   or `--body-file -` to read it from standard input:
 
   ```sh
-  gh pr create --repo barun-saha/slide-deck-ai --base main --head <branch> --title "<title>" --body-file <body-file>
-  gh pr edit <number> --repo barun-saha/slide-deck-ai --title "<title>" --body-file <body-file>
+  gh pr create --repo barun-saha/slide-deck-ai --base main --head <branch> \
+    --title "<title>" --body-file <body-file>
+  gh pr edit <number> --repo barun-saha/slide-deck-ai --title "<title>" \
+    --body-file <body-file>
   ```
 
-- For a fork, set `--head <owner>:<branch>` when creating the PR.
+- For a fork, push the branch to the contributor's GitHub fork and run `gh pr create` from
+  that fork checkout. If the CLI cannot identify an organization-owned fork, use the GitHub
+  web interface's **Compare & pull request** flow instead of guessing an owner-qualified head.
 - Verify the result with `gh pr view <number> --repo barun-saha/slide-deck-ai`; remove the
   temporary body file afterward if used. If authentication or permissions prevent the
   operation, report that instead of pushing to a different remote.
