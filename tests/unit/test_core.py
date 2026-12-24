@@ -502,7 +502,7 @@ def test_generate_from_json(mock_get_llm, mock_temp_file, as_string):
     result = sda.generate_from_json(json.dumps(JSON_DECK) if as_string else JSON_DECK)
 
     assert isinstance(result, Path)
-    assert json.loads(sda.last_response) == JSON_DECK
+    assert json.loads(sda.last_response) == NORMALIZED_JSON_DECK
     assert [msg.role for msg in sda.chat_history.messages] == ['user', 'ai']
     assert sda.chat_history.messages[0].content == JSON_INPUT_MESSAGE
     mock_get_llm.assert_not_called()
@@ -516,6 +516,7 @@ def test_generate_from_json_repairs_malformed_json(mock_generate_pptx, mock_temp
 
     assert isinstance(result, Path)
     assert mock_generate_pptx.call_args.args[0] == NORMALIZED_JSON_DECK
+    assert json.loads(sda.last_response) == NORMALIZED_JSON_DECK
 
 
 @mock.patch('slidedeckai.core.slide_schema.validate_slide_deck', return_value=NORMALIZED_JSON_DECK)
@@ -562,7 +563,7 @@ def test_revise_after_generate_from_json(
     prompt = mock_stream.call_args.args[1]
     assert f'1. {JSON_INPUT_MESSAGE}' in prompt
     assert 'Add a summary' in prompt
-    assert json.dumps(JSON_DECK) in prompt
+    assert json.dumps(NORMALIZED_JSON_DECK) in prompt
     assert 'Test Topic' not in prompt
 
 
@@ -605,3 +606,22 @@ def test_generate_from_json_skip_invalid_slides(mock_get_llm, mock_temp_file):
     result = sda.generate_from_json(content, skip_invalid_slides=True)
     assert isinstance(result, Path)
     assert sda.last_error is None
+    assert json.loads(sda.last_response) == NORMALIZED_JSON_DECK
+
+
+def _circular_deck() -> dict:
+    """Make a slide deck that contains itself."""
+    deck = dict(JSON_DECK)
+    deck['self'] = deck
+    return deck
+
+
+@pytest.mark.parametrize('content', [{**JSON_DECK, 'extra': {1, 2}}, _circular_deck()])
+def test_generate_from_json_unserializable_dict(content):
+    """A dictionary that cannot be converted to JSON is reported in last_error."""
+    sda = SlideDeckAI()
+
+    assert sda.generate_from_json(content) is None
+    assert 'Invalid JSON: ' in sda.last_error
+    assert sda.last_response is None
+    assert sda.chat_history.messages == []

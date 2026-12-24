@@ -121,6 +121,8 @@ class SlideDeckAI:
         self.chat_history = ChatMessageHistory()
         self.last_response = None
         self.last_error: str | None = None
+        # The validated content of the last slide deck that was created
+        self._last_deck: dict | None = None
         logger.info('Using model: %s', model)
 
     def _initialize_llm(self):
@@ -213,7 +215,15 @@ class SlideDeckAI:
             The path to the generated .pptx file, or None in case of error. The error is then
             in `last_error`, and the earlier deck, if any, is kept.
         """
-        json_str = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+        if isinstance(content, str):
+            json_str = content
+        else:
+            try:
+                json_str = json.dumps(content, ensure_ascii=False)
+            except (TypeError, ValueError, RecursionError) as e:
+                logger.error('Error converting the content to JSON: %s', e)
+                self.last_error = f'Invalid JSON: {e}'
+                return None
 
         path = self._generate_slide_deck(json_str, skip_invalid_slides=skip_invalid_slides)
         if path is None:
@@ -224,7 +234,9 @@ class SlideDeckAI:
         # As in generate(), the history begins with a user message.
         self.chat_history = ChatMessageHistory()
         self.chat_history.add_user_message(JSON_INPUT_MESSAGE)
-        self.last_response = json_str
+        # Store the deck as it was created, without the skipped slides and any JSON errors, so
+        # that revise() starts from it
+        self.last_response = json.dumps(self._last_deck, ensure_ascii=False)
         self.chat_history.add_ai_message(self.last_response)
 
         return path
@@ -336,6 +348,7 @@ class SlideDeckAI:
             self.last_error = str(ex)
             return None
 
+        self._last_deck = parsed_data
         return path
 
     def set_model(
