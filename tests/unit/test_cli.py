@@ -352,7 +352,11 @@ def test_main_generate_from_json_file(mock_move, mock_slidedeckai, tmp_path):
 
 @pytest.mark.parametrize(
     ('content', 'error'),
-    [(None, 'No such file'), ('{', 'Invalid JSON'), ('{"title": "A"}', 'slides: Field required')],
+    [
+        (None, 'No such file'),
+        ('not json', 'Invalid JSON'),
+        ('{"title": "A"}', 'slides: Field required'),
+    ],
 )
 def test_main_generate_from_bad_json_file(tmp_path, capsys, content, error):
     """The CLI exits with code 1 and a message if the file is missing or invalid."""
