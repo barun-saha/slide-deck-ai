@@ -40,13 +40,16 @@ def _process_llm_chunk(chunk: Any) -> str:
     return content if content is not None else str(chunk)
 
 
-def _stream_llm_response(llm: Any, prompt: str, progress_callback=None) -> str:
+def _stream_llm_response(
+    llm: Any, prompt: str, progress_callback=None, system_prompt: str | None = None
+) -> str:
     """Helper function to stream LLM responses with consistent handling.
 
     Args:
         llm: The LLM instance to use for generating responses.
-        prompt: The prompt to send to the LLM.
+        prompt: The user prompt to send to the LLM.
         progress_callback: A callback function to report progress.
+        system_prompt: Optional system prompt to send before the user prompt.
 
     Returns:
         The complete response from the LLM.
@@ -56,7 +59,7 @@ def _stream_llm_response(llm: Any, prompt: str, progress_callback=None) -> str:
     """
     response = ''
     try:
-        for chunk in llm.stream(prompt):
+        for chunk in llm.stream(prompt, system_prompt=system_prompt):
             chunk_text = _process_llm_chunk(chunk)
             response += chunk_text
             if progress_callback:
@@ -137,24 +140,31 @@ class SlideDeckAI:
             azure_endpoint_url=self.azure_endpoint_url,
             azure_deployment_name=self.azure_deployment_name,
             azure_api_version=self.azure_api_version,
+            supports_system_role=gcfg.supports_system_role(self.model),
         )
 
-    def _get_prompt_template(self, is_refinement: bool) -> str:
-        """Return a prompt template.
+    def _get_prompt_templates(self, is_refinement: bool) -> tuple[str, str]:
+        """Return the system prompt and the user prompt template.
 
         Args:
             is_refinement: Whether this is the initial or refinement prompt.
 
         Returns:
-            The prompt template as f-string.
+            The system prompt, used as is, and the user prompt template, to be filled in
+            with `str.format()`.
         """
         if is_refinement:
-            with open(GlobalConfig.REFINEMENT_PROMPT_TEMPLATE, encoding='utf-8') as in_file:
-                template = in_file.read()
+            system_file = GlobalConfig.REFINEMENT_SYSTEM_PROMPT
+            user_file = GlobalConfig.REFINEMENT_USER_PROMPT
         else:
-            with open(GlobalConfig.INITIAL_PROMPT_TEMPLATE, encoding='utf-8') as in_file:
-                template = in_file.read()
-        return template
+            system_file = GlobalConfig.INITIAL_SYSTEM_PROMPT
+            user_file = GlobalConfig.INITIAL_USER_PROMPT
+
+        with open(system_file, encoding='utf-8') as in_file:
+            system_prompt = in_file.read()
+        with open(user_file, encoding='utf-8') as in_file:
+            user_template = in_file.read()
+        return system_prompt, user_template
 
     def generate(self, progress_callback=None):
         """Generate the initial slide deck.
@@ -170,13 +180,11 @@ class SlideDeckAI:
             additional_info = filem.get_pdf_contents(self.pdf_path_or_stream, self.pdf_page_range)
 
         self.chat_history.add_user_message(self.topic)
-        prompt_template = self._get_prompt_template(is_refinement=False)
-        formatted_template = prompt_template.format(
-            question=self.topic, additional_info=additional_info
-        )
+        system_prompt, user_template = self._get_prompt_templates(is_refinement=False)
+        user_prompt = user_template.format(question=self.topic, additional_info=additional_info)
 
         llm = self._initialize_llm()
-        response = _stream_llm_response(llm, formatted_template, progress_callback)
+        response = _stream_llm_response(llm, user_prompt, progress_callback, system_prompt)
 
         self.last_response = text_helper.get_clean_json(response)
         self.chat_history.add_ai_message(self.last_response)
@@ -208,7 +216,7 @@ class SlideDeckAI:
         if template_idx is not None:
             self.set_template(template_idx)
 
-        prompt_template = self._get_prompt_template(is_refinement=True)
+        system_prompt, user_template = self._get_prompt_templates(is_refinement=True)
 
         list_of_msgs = [
             f'{idx + 1}. {msg.content}'
@@ -220,14 +228,14 @@ class SlideDeckAI:
         if self.pdf_path_or_stream:
             additional_info = filem.get_pdf_contents(self.pdf_path_or_stream, self.pdf_page_range)
 
-        formatted_template = prompt_template.format(
+        user_prompt = user_template.format(
             instructions='\n'.join(list_of_msgs),
             previous_content=self.last_response,
             additional_info=additional_info,
         )
 
         llm = self._initialize_llm()
-        response = _stream_llm_response(llm, formatted_template, progress_callback)
+        response = _stream_llm_response(llm, user_prompt, progress_callback, system_prompt)
 
         self.last_response = text_helper.get_clean_json(response)
         self.chat_history.add_ai_message(self.last_response)

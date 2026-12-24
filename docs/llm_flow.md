@@ -76,6 +76,6 @@ When generation or revision starts:
 3.  `llm_helper.get_litellm_llm()` instantiates a `LiteLLMWrapper` holding those credentials.
 
 ### 4. Streaming Execution (`llm_helper.py`)
-1.  `SlideDeckAI` invokes `_stream_llm_response(llm, ...)` which calls `llm.stream(prompt)`.
-2.  `LiteLLMWrapper.stream()` forwards the request to `stream_litellm_completion()`, providing the target provider, model, messages, and credentials.
+1.  `SlideDeckAI` invokes `_stream_llm_response(llm, ...)` which calls `llm.stream(prompt, system_prompt=...)`. The system prompt (`prompts/initial_system_v4.md` or `prompts/refinement_system_v4.md`) holds the standing instructions and the JSON schema; the user prompt (`prompts/initial_user_v4.md` or `prompts/refinement_user_v4.md`) holds the topic or revision instructions, the previous content, and any PDF text.
+2.  `LiteLLMWrapper.stream()` builds the messages with `build_messages()` (a `system` message followed by a `user` message) and forwards the request to `stream_litellm_completion()`, providing the target provider, model, messages, and credentials.
 3.  `stream_litellm_completion()` performs validation checks (e.g., verifying that the Azure deployment name is not empty for Azure OpenAI) and calls the external `litellm.completion()` API to stream chunks back to the client.
