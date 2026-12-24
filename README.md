@@ -76,6 +76,11 @@ Create a slide deck from a JSON file, without using an LLM (see the [JSON format
 slidedeckai generate --json-file deck.json --output-path deck.pptx
 ```
 
+To try it out, use the sample JSON file in [`examples/sample_deck.json`](examples/sample_deck.json):
+```bash
+slidedeckai generate --json-file examples/sample_deck.json --output-path sample_deck.pptx
+```
+
 Launch the Streamlit app:
 ```bash
 slidedeckai launch

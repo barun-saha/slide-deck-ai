@@ -71,6 +71,12 @@ pptx_path = SlideDeckAI().generate_from_json(content)
 slidedeckai generate --json-file deck.json --output-path deck.pptx
 ```
 
+A complete sample, with a slide of each kind, is in [`examples/sample_deck.json`](https://github.com/barun-saha/slide-deck-ai/blob/main/examples/sample_deck.json). To try it out from a clone of the repository:
+
+```bash
+slidedeckai generate --json-file examples/sample_deck.json --output-path sample_deck.pptx
+```
+
 The JSON has a `title` and a list of `slides`. Each slide has a `heading` and one of the following:
 
 - `bullet_points`: a non-empty list of strings. Use a nested list for sub-points.

@@ -46,12 +46,14 @@ def test_valid_slides(slide):
     }
 
 
-@pytest.mark.parametrize('name', ['example_01_structured_output', 'example_02_structured_output'])
+@pytest.mark.parametrize(
+    'name', ['example_01_structured_output', 'example_02_structured_output', 'sample_deck']
+)
 def test_example_files(name):
     """The example decks are valid."""
     data = json.loads((EXAMPLES_DIR / f'{name}.json').read_text(encoding='utf-8'))
 
-    result = validate_slide_deck(data)
+    result = validate_slide_deck(data, skip_invalid_slides=False)
 
     assert len(result['slides']) == len(data['slides'])
 
