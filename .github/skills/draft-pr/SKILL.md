@@ -16,10 +16,10 @@ Use `.github/PULL_REQUEST_TEMPLATE.md` as the source of truth for the PR descrip
 - Report only tests and integrations actually run. If relevant checks were not run, say so.
 - Complete checklist items only when supported by the changes or test results. Mark
   non-applicable items `N/A` with a brief reason.
-- Test only the affected paths. For generation or provider changes, consider prompt and
-  chat-message construction, deck generation, cloud models (Gemini, GPT, Haiku, Azure
-  OpenAI), Ollama models (Gemma, Qwen), and PDF input as applicable; do not imply every
-  combination was tested.
+- Run the full unit test suite from `CONTRIBUTING.md` before the PR. For generation or provider
+  changes, add or run relevant integration checks for prompt/chat-message construction, deck
+  generation, cloud models (Gemini, GPT, Haiku, Azure OpenAI), Ollama models (Gemma, Qwen),
+  and PDF input as applicable; do not imply every combination was tested.
 - Aim for ~100% patch coverage on new or changed logic, but report measured coverage
   honestly and explain gaps.
 - Keep the description concise and welcoming to contributors. Do not add boilerplate or
