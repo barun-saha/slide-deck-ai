@@ -4,7 +4,7 @@
 
 ## Issue
 
-<!-- Link an issue (for example, Closes #123) or write N/A. -->
+<!-- Link the related issue or write N/A. If unsure, ask the PR author. -->
 
 ## What changed
 

@@ -38,3 +38,9 @@ GitHub uses [the pull request template](.github/PULL_REQUEST_TEMPLATE.md) when c
 PRs in this repository. Summarize the reason for the change, what changed, key files, and
 tests run. Mark checklist items that don't apply as N/A with a brief reason, and don't
 claim checks that weren't performed.
+
+Before pushing, check `git remote -v`. In the maintainer checkout, `github` is the GitHub
+remote and `origin` points to the Hugging Face Space. Push PR branches with
+`git push -u github <branch>`, not to `origin`. If working from a fork, push to your GitHub
+fork instead. Create or update PRs against `main` in `barun-saha/slide-deck-ai` with the
+GitHub CLI; see the [PR skill](.github/skills/draft-pr/SKILL.md) for the commands.

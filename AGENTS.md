@@ -26,3 +26,6 @@ patterns and the guidance below.
 - Use `.github/PULL_REQUEST_TEMPLATE.md` for pull request descriptions.
 - Follow `.github/skills/draft-pr/SKILL.md` when preparing a pull request, even if your agent
   does not automatically discover repository skills.
+- Check remote URLs before pushing. In the maintainer checkout, push PR branches to the
+  `github` remote, not `origin`, which points to the Hugging Face Space. For fork-based work,
+  push to the contributor's GitHub fork.
