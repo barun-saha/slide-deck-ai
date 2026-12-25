@@ -71,6 +71,16 @@ Generate a new slide deck:
 slidedeckai generate --model '[gg]gemini-2.5-flash-lite' --topic 'Make a slide deck on AI' --api-key 'your-google-api-key'
 ```
 
+Create a slide deck from a JSON file, without using an LLM (see the [JSON format](docs/usage.md#create-a-slide-deck-from-json)):
+```bash
+slidedeckai generate --json-file deck.json --output-path deck.pptx
+```
+
+To try it out, use the sample JSON file in [`examples/sample_deck.json`](examples/sample_deck.json):
+```bash
+slidedeckai generate --json-file examples/sample_deck.json --output-path sample_deck.pptx
+```
+
 Launch the Streamlit app:
 ```bash
 slidedeckai launch

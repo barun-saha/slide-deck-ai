@@ -583,7 +583,7 @@ def _handle_icons_ideas(
 
         # Ensure that it is a single list of strings without any sub-list
         for step in items:
-            if not isinstance(step, str) or not step.startswith(ICON_BEGINNING_MARKER):
+            if not isinstance(step, str) or not ICONS_REGEX.match(step):
                 return False
 
         slide_layout = presentation.slide_layouts[5]

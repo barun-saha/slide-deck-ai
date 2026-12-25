@@ -149,21 +149,24 @@ def _format_error(error: ValidationError) -> str:
     return '; '.join(dict.fromkeys(messages))
 
 
-def validate_slide_deck(data: Any) -> dict:
+def validate_slide_deck(data: Any, skip_invalid_slides: bool = True) -> dict:
     """Validate and normalize the content of a slide deck.
 
-    An invalid slide is left out with a warning, so that one bad slide does not stop the deck
-    from being created. Missing or null `key_message` and `img_keywords` become empty strings,
-    and unknown keys are dropped.
+    By default, an invalid slide is left out with a warning, so that one bad slide does not stop
+    the deck from being created. Missing or null `key_message` and `img_keywords` become empty
+    strings, and unknown keys are dropped.
 
     Args:
         data: The parsed JSON content.
+        skip_invalid_slides: Whether to leave out invalid slides, with a warning, instead of
+            raising an error.
 
     Returns:
         The normalized content, with only the valid slides.
 
     Raises:
-        ValueError: If the content is not a slide deck, or none of the slides is valid.
+        ValueError: If the content is not a slide deck, or none of the slides is valid. Without
+            `skip_invalid_slides`, also if any slide is invalid.
     """
     try:
         deck = SlideDeck.model_validate(data)
@@ -175,6 +178,8 @@ def validate_slide_deck(data: Any) -> dict:
         try:
             slides.append(Slide.model_validate(slide).model_dump(exclude_none=True))
         except ValidationError as e:
+            if not skip_invalid_slides:
+                raise ValueError(f'Invalid slide deck: slide {number}: {_format_error(e)}') from e
             logger.warning('Skipping slide %d: %s', number, _format_error(e))
 
     if not slides:

@@ -46,12 +46,14 @@ def test_valid_slides(slide):
     }
 
 
-@pytest.mark.parametrize('name', ['example_01_structured_output', 'example_02_structured_output'])
+@pytest.mark.parametrize(
+    'name', ['example_01_structured_output', 'example_02_structured_output', 'sample_deck']
+)
 def test_example_files(name):
     """The example decks are valid."""
     data = json.loads((EXAMPLES_DIR / f'{name}.json').read_text(encoding='utf-8'))
 
-    result = validate_slide_deck(data)
+    result = validate_slide_deck(data, skip_invalid_slides=False)
 
     assert len(result['slides']) == len(data['slides'])
 
@@ -171,3 +173,22 @@ def test_invalid_deck(data, error):
         validate_slide_deck(data)
 
     assert error in str(exc_info.value)
+
+
+def test_invalid_slide_raises_error_without_skipping(caplog):
+    """Without skipping, an invalid slide raises an error that names the slide."""
+    data = _deck(BULLETS_SLIDE, {'heading': 'Invalid'})
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(ValueError, match='Invalid slide deck: slide 2: ') as exc_info:
+            validate_slide_deck(data, skip_invalid_slides=False)
+
+    assert 'either "bullet_points" or a "table" must be provided' in str(exc_info.value)
+    assert 'Skipping slide' not in caplog.text
+
+
+def test_valid_deck_without_skipping():
+    """Without skipping, a valid deck is normalized as usual."""
+    data = _deck(BULLETS_SLIDE)
+
+    assert validate_slide_deck(data, skip_invalid_slides=False) == validate_slide_deck(data)
