@@ -6,6 +6,7 @@ import pytest
 
 from slidedeckai.global_config import GlobalConfig
 from slidedeckai.helpers.llm_helper import (
+    build_messages,
     get_litellm_llm,
     get_litellm_model_name,
     get_provider_model,
@@ -389,3 +390,64 @@ def test_get_litellm_llm_azure_passes_credentials(mock_stream):
         azure_deployment_name='my-deployment',
         azure_api_version='2024-05-01-preview',
     )
+
+
+@pytest.mark.parametrize('system_prompt', [None, ''])
+def test_build_messages_without_system_prompt(system_prompt):
+    """Without a system prompt, only the user message is sent, as before."""
+    assert build_messages('Do it', system_prompt) == [{'role': 'user', 'content': 'Do it'}]
+
+
+def test_build_messages_with_system_prompt():
+    """The system prompt goes first, in its own message."""
+    assert build_messages('Do it', 'Be brief') == [
+        {'role': 'system', 'content': 'Be brief'},
+        {'role': 'user', 'content': 'Do it'},
+    ]
+
+
+def test_build_messages_without_system_role_support():
+    """For models without a system role, the system prompt leads the user message."""
+    assert build_messages('Do it', 'Be brief', supports_system_role=False) == [
+        {'role': 'user', 'content': 'Be brief\n\nDo it'},
+    ]
+
+
+@pytest.mark.parametrize(
+    'supports_system_role, expected_messages',
+    [
+        (
+            True,
+            [{'role': 'system', 'content': 'Be brief'}, {'role': 'user', 'content': 'Say hello'}],
+        ),
+        (False, [{'role': 'user', 'content': 'Be brief\n\nSay hello'}]),
+    ],
+)
+@patch('slidedeckai.helpers.llm_helper.stream_litellm_completion')
+def test_get_litellm_llm_sends_system_prompt(mock_stream, supports_system_role, expected_messages):
+    """The wrapper builds the messages from the system and user prompts."""
+    mock_stream.return_value = iter(['Hello'])
+
+    llm = get_litellm_llm(
+        provider='gg',
+        model='gemini-2.5-flash-lite',
+        max_new_tokens=100,
+        api_key='test-key',
+        supports_system_role=supports_system_role,
+    )
+
+    assert list(llm.stream('Say hello', system_prompt='Be brief')) == ['Hello']
+    assert mock_stream.call_args.kwargs['messages'] == expected_messages
+
+
+@patch('slidedeckai.helpers.llm_helper.stream_litellm_completion')
+def test_get_litellm_llm_without_system_prompt(mock_stream):
+    """Calling stream() with only a prompt sends a single user message, as before."""
+    mock_stream.return_value = iter(['Hello'])
+
+    llm = get_litellm_llm(
+        provider='gg', model='gemini-2.5-flash-lite', max_new_tokens=100, api_key='test-key'
+    )
+    list(llm.stream('Say hello'))
+
+    assert mock_stream.call_args.kwargs['messages'] == [{'role': 'user', 'content': 'Say hello'}]

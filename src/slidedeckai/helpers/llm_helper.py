@@ -161,6 +161,29 @@ def get_litellm_model_name(provider: str, model: str) -> str | None:
     return None
 
 
+def build_messages(
+    prompt: str, system_prompt: str | None = None, supports_system_role: bool = True
+) -> list[dict[str, str]]:
+    """Build the chat messages for a request.
+
+    :param prompt: The user prompt.
+    :param system_prompt: Optional system prompt with the standing instructions.
+    :param supports_system_role: Whether the model accepts a `system` message. If not, the
+        system prompt is put at the start of the user message instead.
+    :return: The list of messages.
+    """
+    if not system_prompt:
+        return [{'role': 'user', 'content': prompt}]
+
+    if not supports_system_role:
+        return [{'role': 'user', 'content': f'{system_prompt}\n\n{prompt}'}]
+
+    return [
+        {'role': 'system', 'content': system_prompt},
+        {'role': 'user', 'content': prompt},
+    ]
+
+
 def stream_litellm_completion(
     provider: str,
     model: str,
@@ -250,6 +273,7 @@ def get_litellm_llm(
     azure_endpoint_url: str = '',
     azure_deployment_name: str = '',
     azure_api_version: str = '',
+    supports_system_role: bool = True,
 ) -> object | None:
     """Get a LiteLLM-compatible object for streaming.
 
@@ -260,6 +284,7 @@ def get_litellm_llm(
     :param azure_endpoint_url: Azure OpenAI endpoint URL.
     :param azure_deployment_name: Azure OpenAI deployment name.
     :param azure_api_version: Azure OpenAI API version.
+    :param supports_system_role: Whether the model accepts a `system` message.
     :return: A LiteLLM-compatible object for streaming; `None` in case of any error.
     """
     if litellm is None:
@@ -276,6 +301,7 @@ def get_litellm_llm(
             azure_endpoint_url,
             azure_deployment_name,
             azure_api_version,
+            supports_system_role,
         ):
             self.provider = provider
             self.model = model
@@ -284,9 +310,10 @@ def get_litellm_llm(
             self.azure_endpoint_url = azure_endpoint_url
             self.azure_deployment_name = azure_deployment_name
             self.azure_api_version = azure_api_version
+            self.supports_system_role = supports_system_role
 
-        def stream(self, prompt: str):
-            messages = [{'role': 'user', 'content': prompt}]
+        def stream(self, prompt: str, system_prompt: str | None = None):
+            messages = build_messages(prompt, system_prompt, self.supports_system_role)
             return stream_litellm_completion(
                 provider=self.provider,
                 model=self.model,
@@ -307,6 +334,7 @@ def get_litellm_llm(
         azure_endpoint_url=azure_endpoint_url,
         azure_deployment_name=azure_deployment_name,
         azure_api_version=azure_api_version,
+        supports_system_role=supports_system_role,
     )
 
 

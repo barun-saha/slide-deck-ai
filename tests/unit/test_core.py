@@ -218,16 +218,97 @@ def test_reset(slide_deck_ai):
     assert len(slide_deck_ai.chat_history.messages) == 0
 
 
+@pytest.mark.parametrize(
+    'is_refinement, placeholders',
+    [
+        (False, {'question': 'Q', 'additional_info': 'A'}),
+        (True, {'instructions': 'I', 'previous_content': 'P', 'additional_info': 'A'}),
+    ],
+)
+def test_get_prompt_templates(slide_deck_ai, is_refinement, placeholders):
+    """The system prompt has the instructions and schema; the user template has the task."""
+    system_prompt, user_template = slide_deck_ai._get_prompt_templates(is_refinement)
+
+    # The system prompt is sent as is, so it must not contain escaped braces or placeholders
+    assert system_prompt.startswith('You are an expert in creating PowerPoint slide decks.')
+    assert '"slides": [' in system_prompt
+    assert '{{' not in system_prompt
+    for name in placeholders:
+        assert f'{{{name}}}' not in system_prompt
+
+    # The user template takes exactly its own placeholders and none of the instructions
+    user_prompt = user_template.format(**placeholders)
+    assert 'You are an expert' not in user_prompt
+    assert '"slides": [' not in user_prompt
+    for value in placeholders.values():
+        assert f'\n{value}\n' in user_prompt
+    with pytest.raises(KeyError):
+        user_template.format()
+
+
+def test_initial_and_refinement_prompts_differ(slide_deck_ai):
+    """Generation and refinement use different system and user prompts."""
+    initial = slide_deck_ai._get_prompt_templates(is_refinement=False)
+    refinement = slide_deck_ai._get_prompt_templates(is_refinement=True)
+
+    assert initial[0] != refinement[0]
+    assert initial[1] != refinement[1]
+
+
 @mock.patch('slidedeckai.core.llm_helper.get_provider_model')
 @mock.patch('slidedeckai.core.llm_helper.get_litellm_llm')
-def test_get_prompt_template(mock_get_llm, mock_get_provider, slide_deck_ai):
-    """Test getting prompt templates."""
-    initial_template = slide_deck_ai._get_prompt_template(is_refinement=False)
-    refinement_template = slide_deck_ai._get_prompt_template(is_refinement=True)
+def test_generate_sends_system_and_user_prompts(
+    mock_get_llm, mock_get_provider, mock_temp_file, slide_deck_ai
+):
+    """generate() sends the system prompt separately from the topic."""
+    mock_get_provider.return_value = ('openai', 'gpt-3.5-turbo')
+    mock_llm = get_mock_llm()
+    mock_get_llm.return_value = mock_llm
+    expected_system, _ = slide_deck_ai._get_prompt_templates(is_refinement=False)
 
-    assert isinstance(initial_template, str)
-    assert isinstance(refinement_template, str)
-    assert initial_template != refinement_template
+    slide_deck_ai.generate()
+
+    mock_llm.stream.assert_called_once()
+    (user_prompt,), kwargs = mock_llm.stream.call_args
+    assert kwargs == {'system_prompt': expected_system}
+    assert user_prompt.startswith('### Topic:\nTest Topic\n')
+    assert 'You are an expert' not in user_prompt
+
+
+@mock.patch('slidedeckai.core.llm_helper.get_provider_model')
+@mock.patch('slidedeckai.core.llm_helper.get_litellm_llm')
+def test_revise_sends_system_and_user_prompts(
+    mock_get_llm, mock_get_provider, mock_temp_file, slide_deck_ai
+):
+    """revise() sends the refinement system prompt and puts the history in the user prompt."""
+    mock_get_provider.return_value = ('openai', 'gpt-3.5-turbo')
+    mock_llm = get_mock_llm()
+    mock_get_llm.return_value = mock_llm
+    expected_system, _ = slide_deck_ai._get_prompt_templates(is_refinement=True)
+
+    slide_deck_ai.generate()
+    previous = slide_deck_ai.last_response
+    slide_deck_ai.revise('Make it shorter')
+
+    assert mock_llm.stream.call_count == 2
+    (user_prompt,), kwargs = mock_llm.stream.call_args
+    assert kwargs == {'system_prompt': expected_system}
+    instructions = user_prompt.split('### Previously generated slide deck content as JSON:')[0]
+    assert instructions.startswith('### List of instructions:\n1. Test Topic\n')
+    assert 'Make it shorter' in instructions
+    assert previous in user_prompt
+    assert 'You are an expert' not in user_prompt
+
+
+def test_stream_llm_response_passes_system_prompt():
+    """_stream_llm_response forwards the system prompt and joins the chunks."""
+    mock_llm = mock.Mock()
+    mock_llm.stream.return_value = iter(['Hello', ' world'])
+
+    result = _stream_llm_response(mock_llm, 'user text', system_prompt='system text')
+
+    assert result == 'Hello world'
+    mock_llm.stream.assert_called_once_with('user text', system_prompt='system text')
 
 
 @mock.patch('slidedeckai.core.llm_helper.get_provider_model')
@@ -343,6 +424,20 @@ def test_initialize_llm(mock_get_llm, mock_get_provider, slide_deck_ai):
     assert llm is not None
     mock_get_provider.assert_called_once()
     mock_get_llm.assert_called_once()
+    assert mock_get_llm.call_args.kwargs['supports_system_role'] is True
+
+
+@mock.patch('slidedeckai.core.llm_helper.get_provider_model')
+@mock.patch('slidedeckai.core.llm_helper.get_litellm_llm')
+def test_initialize_llm_without_system_role(mock_get_llm, mock_get_provider, slide_deck_ai):
+    """A model configured without system role support gets the fallback."""
+    mock_get_provider.return_value = ('openai', 'gpt-3.5-turbo')
+    entry = {**GlobalConfig.VALID_MODELS[slide_deck_ai.model], 'supports_system_role': False}
+
+    with mock.patch.dict(GlobalConfig.VALID_MODELS, {slide_deck_ai.model: entry}):
+        slide_deck_ai._initialize_llm()
+
+    assert mock_get_llm.call_args.kwargs['supports_system_role'] is False
 
 
 def test_topic_reset(slide_deck_ai):
@@ -399,6 +494,7 @@ def test_initialize_llm_azure_passes_credentials(mock_get_llm, mock_get_provider
         azure_endpoint_url='https://test.openai.azure.com/',
         azure_deployment_name='my-deployment',
         azure_api_version='2024-05-01-preview',
+        supports_system_role=True,
     )
 
 
