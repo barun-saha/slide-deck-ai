@@ -180,8 +180,10 @@ class GlobalConfig:
     COUNT_TOKENS = False
     APP_STRINGS_FILE = _SRC_DIR / 'strings.json'
     PRELOAD_DATA_FILE = _SRC_DIR / 'examples/example_02.json'
-    INITIAL_PROMPT_TEMPLATE = _SRC_DIR / 'prompts/initial_template_v4_two_cols_img.txt'
-    REFINEMENT_PROMPT_TEMPLATE = _SRC_DIR / 'prompts/refinement_template_v4_two_cols_img.txt'
+    INITIAL_SYSTEM_PROMPT = _SRC_DIR / 'prompts/initial_system_v4.md'
+    INITIAL_USER_PROMPT = _SRC_DIR / 'prompts/initial_user_v4.md'
+    REFINEMENT_SYSTEM_PROMPT = _SRC_DIR / 'prompts/refinement_system_v4.md'
+    REFINEMENT_USER_PROMPT = _SRC_DIR / 'prompts/refinement_user_v4.md'
 
     LLM_PROGRESS_MAX = 90
     ICONS_DIR = _SRC_DIR / 'icons/png128/'
@@ -292,3 +294,16 @@ def get_max_output_tokens(llm_name: str) -> int:
         return GlobalConfig.VALID_MODELS[llm_name]['max_new_tokens']
     except KeyError:
         return 2048
+
+
+def supports_system_role(llm_name: str) -> bool:
+    """Return whether an LLM accepts a separate `system` message.
+
+    All configured models do, so this is `True` unless a model's entry in
+    `GlobalConfig.VALID_MODELS` sets `'supports_system_role': False`. For such a model,
+    the system prompt is sent at the start of the user message instead.
+
+    :param llm_name: The name of the LLM.
+    :return: Whether to send the system prompt as a `system` message.
+    """
+    return GlobalConfig.VALID_MODELS.get(llm_name, {}).get('supports_system_role', True)

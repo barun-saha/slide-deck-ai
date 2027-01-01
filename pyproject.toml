@@ -29,7 +29,7 @@ dependencies = {file = ["requirements.txt"]}
 version = {attr = "slidedeckai._version.__version__"}
 
 [tool.setuptools.package-data]
-slidedeckai = ["prompts/**/*.txt", "strings.json", "pptx_templates/*.pptx", "icons/png128/*.png", "icons/svg_repo.txt", "file_embeddings/*.npy"]
+slidedeckai = ["prompts/**/*.md", "strings.json", "pptx_templates/*.pptx", "icons/png128/*.png", "icons/svg_repo.txt", "file_embeddings/*.npy"]
 
 [project.urls]
 "Homepage" = "https://github.com/barun-saha/slide-deck-ai"

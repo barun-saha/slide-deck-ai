@@ -75,26 +75,6 @@ def _load_strings() -> dict:
         return json5.loads(in_file.read())
 
 
-@st.cache_data
-def _get_prompt_template(is_refinement: bool) -> str:
-    """Return a prompt template.
-
-    Args:
-        is_refinement: Whether this is the initial or refinement prompt.
-
-    Returns:
-        The prompt template as f-string.
-    """
-    if is_refinement:
-        with open(GlobalConfig.REFINEMENT_PROMPT_TEMPLATE, encoding='utf-8') as in_file:
-            template = in_file.read()
-    else:
-        with open(GlobalConfig.INITIAL_PROMPT_TEMPLATE, encoding='utf-8') as in_file:
-            template = in_file.read()
-
-    return template
-
-
 def are_all_inputs_valid(
     user_prompt: str,
     provider: str,
