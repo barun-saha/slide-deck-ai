@@ -5,7 +5,7 @@ contributions are welcome.
 
 ## Development setup
 
-The project supports Python 3.10–3.13. Install the project dependencies and test tools:
+The project supports Python 3.11–3.13. Install the project dependencies and test tools:
 
 ```bash
 python -m pip install -r requirements.txt
