@@ -216,3 +216,15 @@ SlideDeck AI is glad to have the following community contributions:
 - [Zakir Jiwani](https://github.com/JiwaniZakir): updated SambaNova models.
 
 Thank you all for your contributions!
+
+
+## Support
+
+If you found SlideDeck AI useful and you are from India, you can support its development.
+Your voluntary contribution helps cover hosting, testing, and AI costs.
+
+**Note:** Payments work only from India; international payments are not accepted.
+
+**Suggested**: [₹100](https://razorpay.me/@barun?amount=ZFm4ghdmeB6pF5PK8Ki64w%3D%3D) · [₹250](https://razorpay.me/@barun?amount=tXBKx4kJbOm3V3bG1ud1bQ%3D%3D) · [₹500](https://razorpay.me/@barun?amount=bd6mwPoVV2sRePhB8DGUcw%3D%3D) · [₹2000](https://razorpay.me/@barun?amount=HjoMTke9guKygQD1nQQJPw%3D%3D)
+
+Support is voluntary, buys no product or service, and is non-refundable.
