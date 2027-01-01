@@ -4,7 +4,8 @@ emoji: 🏢
 colorFrom: yellow
 colorTo: green
 sdk: streamlit
-sdk_version: 1.65.0
+sdk_version: 1.69.0
+python_version: "3.11"
 app_file: app.py
 pinned: false
 license: mit
@@ -15,11 +16,13 @@ license: mit
 [![codecov](https://codecov.io/gh/barun-saha/slide-deck-ai/branch/main/graph/badge.svg)](https://codecov.io/gh/barun-saha/slide-deck-ai)
 [![Documentation Status](https://readthedocs.org/projects/slidedeckai/badge/?version=latest)](https://slidedeckai.readthedocs.io/en/latest/?badge=latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://huggingface.co/spaces/barunsaha/slide-deck-ai)
 
 
 # SlideDeck AI: The AI Assistant for Professional Presentations
+
+> The next release of SlideDeck AI will no longer support Python 3.10. Please use Python 3.11 or newer.
 
 We all spend countless hours **creating** slides and meticulously organizing our thoughts for any presentation.
 
@@ -205,6 +208,7 @@ SlideDeck AI has won the 3rd Place in the [Llama 2 Hackathon with Clarifai](http
 SlideDeck AI is glad to have the following community contributions:
 - [Aditya](https://github.com/AdiBak): added support for page range selection for PDF files and new chat button.
 - [Hamizan Azman](https://github.com/hamizan-azman): added Azure OpenAI endpoint validation and error handling.
+- [Khushi Yadav](https://github.com/khushiYadav-01): fix photo selection and add JSON mode validation & deck creation
 - [lokeshanand1](https://github.com/lokeshanand1): added JSON validation.
 - PingouinFerreux: fixed star chart URL.
 - [Sagar Bharatbhai Bharadia](https://github.com/sagarbharadia17): added support for Gemini 2.5 Flash Lite and Gemini 2.5 Flash LLMs.
@@ -214,4 +218,14 @@ SlideDeck AI is glad to have the following community contributions:
 
 Thank you all for your contributions!
 
-[![All Contributors](https://img.shields.io/badge/all_contributors-8-orange.svg?style=flat-square)](#contributors)
+
+## Support
+
+If you found SlideDeck AI useful and you are from India, you can support its development.
+Your voluntary contribution helps cover hosting, testing, and AI costs.
+
+**Note:** Payments work only from India; international payments are not accepted.
+
+**Suggested**: [₹100](https://razorpay.me/@barun?amount=ZFm4ghdmeB6pF5PK8Ki64w%3D%3D) · [₹250](https://razorpay.me/@barun?amount=tXBKx4kJbOm3V3bG1ud1bQ%3D%3D) · [₹500](https://razorpay.me/@barun?amount=bd6mwPoVV2sRePhB8DGUcw%3D%3D) · [₹2000](https://razorpay.me/@barun?amount=HjoMTke9guKygQD1nQQJPw%3D%3D)
+
+Support is voluntary, buys no product or service, and is non-refundable.
